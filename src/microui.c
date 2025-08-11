@@ -137,6 +137,11 @@ void mu_init(mu_Context *ctx) {
 
 void mu_begin(mu_Context *ctx) {
   expect(ctx->text_width && ctx->text_height);
+  
+  /* copy control list from previous frame for navigation */
+  memcpy(ctx->last_control_list, ctx->control_list, ctx->control_list_idx * sizeof(mu_ControlInfo));
+  ctx->last_control_list_idx = ctx->control_list_idx;
+
   ctx->command_list.idx = 0;
   ctx->root_list.idx = 0;
   ctx->scroll_target = NULL;
@@ -145,6 +150,7 @@ void mu_begin(mu_Context *ctx) {
   ctx->mouse_delta.x = ctx->mouse_pos.x - ctx->last_mouse_pos.x;
   ctx->mouse_delta.y = ctx->mouse_pos.y - ctx->last_mouse_pos.y;
   ctx->frame++;
+  ctx->control_list_idx = 0;
 }
 
 
@@ -679,6 +685,13 @@ int mu_mouse_over(mu_Context *ctx, mu_Rect rect) {
 void mu_update_control(mu_Context *ctx, mu_Id id, mu_Rect rect, int opt) {
   int mouseover = mu_mouse_over(ctx, rect);
 
+  /* store control info for keyboard navigation */
+  if (ctx->control_list_idx < (int) (sizeof(ctx->control_list) / sizeof(mu_ControlInfo))) {
+    mu_ControlInfo *info = &ctx->control_list[ctx->control_list_idx++];
+    info->id = id;
+    info->rect = rect;
+    info->is_interactive = !(opt & MU_OPT_NOINTERACT);
+  }
   if (ctx->focus == id) { ctx->updated_focus = 1; }
   if (opt & MU_OPT_NOINTERACT) { return; }
   if (mouseover && !ctx->mouse_down) { ctx->hover = id; }
@@ -736,7 +749,9 @@ int mu_button_ex(mu_Context *ctx, const char *label, int icon, int opt) {
   mu_Rect r = mu_layout_next(ctx);
   mu_update_control(ctx, id, r, opt);
   /* handle click */
-  if (ctx->mouse_pressed == MU_MOUSE_LEFT && ctx->focus == id) {
+  if ((ctx->mouse_pressed == MU_MOUSE_LEFT && ctx->focus == id) ||
+      (ctx->key_pressed & MU_KEY_ACTION && ctx->focus == id))
+  {
     res |= MU_RES_SUBMIT;
   }
   /* draw */
@@ -1206,3 +1221,4 @@ void mu_end_panel(mu_Context *ctx) {
   mu_pop_clip_rect(ctx);
   pop_container(ctx);
 }
+

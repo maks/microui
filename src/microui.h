@@ -102,7 +102,12 @@ enum {
   MU_KEY_CTRL         = (1 << 1),
   MU_KEY_ALT          = (1 << 2),
   MU_KEY_BACKSPACE    = (1 << 3),
-  MU_KEY_RETURN       = (1 << 4)
+  MU_KEY_RETURN       = (1 << 4),
+  MU_KEY_UP           = (1 << 5),
+  MU_KEY_DOWN         = (1 << 6),
+  MU_KEY_LEFT         = (1 << 7),
+  MU_KEY_RIGHT        = (1 << 8),
+  MU_KEY_ACTION       = (1 << 9)
 };
 
 
@@ -158,6 +163,12 @@ typedef struct {
 } mu_Container;
 
 typedef struct {
+  mu_Id id;
+  mu_Rect rect;
+  int is_interactive;
+} mu_ControlInfo;
+
+typedef struct {
   mu_Font font;
   mu_Vec2 size;
   int padding;
@@ -198,6 +209,10 @@ struct mu_Context {
   mu_stack(mu_Layout, MU_LAYOUTSTACK_SIZE) layout_stack;
   /* retained state pools */
   mu_PoolItem container_pool[MU_CONTAINERPOOL_SIZE];
+  mu_ControlInfo control_list[MU_CONTAINERPOOL_SIZE * 4];
+  int control_list_idx;
+  mu_ControlInfo last_control_list[MU_CONTAINERPOOL_SIZE * 4];
+  int last_control_list_idx;
   mu_Container containers[MU_CONTAINERPOOL_SIZE];
   mu_PoolItem treenode_pool[MU_TREENODEPOOL_SIZE];
   /* input state */
@@ -294,3 +309,4 @@ void mu_begin_panel_ex(mu_Context *ctx, const char *name, int opt);
 void mu_end_panel(mu_Context *ctx);
 
 #endif
+

@@ -1,0 +1,111 @@
+--- a/demo/main.c
++++ b/demo/main.c
+@@ -1,5 +1,6 @@
+ #include <SDL2/SDL.h>
+ #include <stdio.h>
++#include <limits.h>
+ #include "renderer.h"
+ #include "microui.h"
+ 
+@@ -37,7 +38,10 @@
+       mu_label(ctx, "Test buttons 1:");
+       if (mu_button(ctx, "Button 1")) { write_log("Pressed button 1"); }
+       if (mu_button(ctx, "Button 2")) { write_log("Pressed button 2"); }
++      mu_label(ctx, "Test buttons 2:");
++      if (mu_button(ctx, "Button 3")) { write_log("Pressed button 3"); }
+       if (mu_button(ctx, "Popup")) { mu_open_popup(ctx, "Test Popup"); }
++      if (mu_button(ctx, "Style")) { mu_open_popup(ctx, "Style Editor"); }
+       if (mu_begin_popup(ctx, "Test Popup")) {
+         mu_button(ctx, "Hello");
+         mu_button(ctx, "World");
+@@ -148,7 +152,7 @@
+     { NULL }
+   };
+ 
+-  if (mu_begin_window(ctx, "Style Editor", mu_rect(350, 250, 300, 240))) {
++  if (mu_begin_popup(ctx, "Style Editor")) {
+     int sw = mu_get_current_container(ctx)->body.w * 0.14;
+     mu_layout_row(ctx, 6, (int[]) { 80, sw, sw, sw, sw, -1 }, 0);
+     for (int i = 0; colors[i].label; i++) {
+@@ -159,7 +163,7 @@
+       uint8_slider(ctx, &ctx->style->colors[i].a, 0, 255);
+       mu_draw_rect(ctx, mu_layout_next(ctx), ctx->style->colors[i]);
+     }
+-    mu_end_window(ctx);
++    mu_end_popup(ctx);
+   }
+ }
+ 
+@@ -172,6 +176,57 @@
+   mu_end(ctx);
+ }
+ 
++static int rect_distance(mu_Rect r1, mu_Rect r2) {
++    int dx = (r1.x + r1.w/2) - (r2.x + r2.w/2);
++    int dy = (r1.y + r1.h/2) - (r2.y + r2.h/2);
++    return (dx * dx) + (dy * dy);
++}
++
++static void navigate_focus(mu_Context *ctx, int key) {
++    if (ctx->control_list_idx == 0) return;
++
++    int current_idx = -1;
++    for (int i = 0; i < ctx->control_list_idx; i++) {
++        if (ctx->control_list[i].id == ctx->focus) {
++            current_idx = i;
++            break;
++        }
++    }
++
++    if (current_idx == -1) { // If no control is focused, focus the first interactive one
++        for (int i = 0; i < ctx->control_list_idx; i++) {
++            if (ctx->control_list[i].is_interactive) {
++                mu_set_focus(ctx, ctx->control_list[i].id);
++                return;
++            }
++        }
++        return;
++    }
++
++    mu_Rect current_rect = ctx->control_list[current_idx].rect;
++    int best_candidate = -1;
++    int min_dist = INT_MAX;
++
++    for (int i = 0; i < ctx->control_list_idx; i++) {
++        if (i == current_idx || !ctx->control_list[i].is_interactive) {
++            continue;
++        }
++
++        mu_Rect candidate_rect = ctx->control_list[i].rect;
++        int is_candidate = 0;
++
++        if (key == MU_KEY_DOWN && candidate_rect.y > current_rect.y && abs(candidate_rect.x - current_rect.x) < current_rect.w) is_candidate = 1;
++        else if (key == MU_KEY_UP && candidate_rect.y < current_rect.y && abs(candidate_rect.x - current_rect.x) < current_rect.w) is_candidate = 1;
++        else if (key == MU_KEY_RIGHT && candidate_rect.x > current_rect.x && abs(candidate_rect.y - current_rect.y) < current_rect.h) is_candidate = 1;
++        else if (key == MU_KEY_LEFT && candidate_rect.x < current_rect.x && abs(candidate_rect.y - current_rect.y) < current_rect.h) is_candidate = 1;
++
++        if (is_candidate) {
++            int dist = rect_distance(current_rect, candidate_rect);
++            if (dist < min_dist) {
++                min_dist = dist;
++                best_candidate = i;
++            }
++        }
++    }
++
++    if (best_candidate != -1) {
++        mu_set_focus(ctx, ctx->control_list[best_candidate].id);
++    }
++}
+ 
+ 
+ static const char button_map[256] = {
+@@ -207,6 +262,13 @@
+   ctx->text_width = text_width;
+   ctx->text_height = text_height;
+ 
++  /* map picoTracker keys */
++  ((char*)key_map)[ SDLK_UP & 0xff ] = MU_KEY_UP;
++  ((char*)key_map)[ SDLK_DOWN & 0xff ] = MU_KEY_DOWN;
++  ((char*)key_map)[ SDLK_LEFT & 0xff ] = MU
+
